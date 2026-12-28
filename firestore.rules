@@ -1,0 +1,262 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWeather(w) {
+      return w in ['SUNNY', 'FOG', 'RAIN', 'SNOW'];
+    }
+
+    function isValidTimeOfDay(t) {
+      return t in ['DAWN', 'NOON', 'SUNSET', 'DUSK', 'NIGHT'];
+    }
+
+    function isValidMode(m) {
+      return m in ['QUICK_RACE', 'CAREER', 'TIME_TRIAL', 'DRIFT_RUSH', 'ELIMINATION', 'AI_DUEL', 'TOURNAMENT', 'LIMITED_EVENT', 'MULTIPLAYER'];
+    }
+
+    function isValidControlMode(c) {
+      return c in ['TOUCH', 'TILT', 'HYBRID'];
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+             data.credits is int && data.credits >= 0 && data.credits <= 100000000 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+             data.seasonPoints is int && data.seasonPoints >= 0 && data.seasonPoints <= 10000000 &&
+             (!('wins' in data) || (data.wins is int && data.wins >= 0 && data.wins <= 1000000)) &&
+             (!('racesCompleted' in data) || (data.racesCompleted is int && data.racesCompleted >= 0 && data.racesCompleted <= 1000000)) &&
+             (!('bestDriftScore' in data) || (data.bestDriftScore is int && data.bestDriftScore >= 0 && data.bestDriftScore <= 10000000)) &&
+             data.selectedCarId is string && data.selectedCarId.size() >= 1 && data.selectedCarId.size() <= 40 &&
+             data.ownedCarIds is list && data.ownedCarIds.size() >= 1 && data.ownedCarIds.size() <= 16 &&
+             data.ownedCarIds[0] is string &&
+             (!('equippedPaintHex' in data) || (data.equippedPaintHex is string && data.equippedPaintHex.size() <= 12)) &&
+             (!('equippedAccentHex' in data) || (data.equippedAccentHex is string && data.equippedAccentHex.size() <= 12)) &&
+             (!('controlMode' in data) || isValidControlMode(data.controlMode)) &&
+             (!('carUpgrades' in data) || (data.carUpgrades is map && data.carUpgrades.size() <= 20)) &&
+             (!('careerStars' in data) || (data.careerStars is map && data.careerStars.size() <= 40)) &&
+             (!('claimedRewards' in data) || (data.claimedRewards is list && data.claimedRewards.size() <= 40 && (data.claimedRewards.size() == 0 || data.claimedRewards[0] is string))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 32 &&
+             data.carId is string && data.carId.size() >= 1 && data.carId.size() <= 40 &&
+             data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 40 &&
+             isValidMode(data.mode) &&
+             data.seasonId is string && data.seasonId.size() >= 1 && data.seasonId.size() <= 32 &&
+             data.visibility == 'PUBLIC' &&
+             data.bestTimeMs is int && data.bestTimeMs >= 0 && data.bestTimeMs <= 3600000 &&
+             data.score is int && data.score >= 0 && data.score <= 10000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTournamentEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.tournamentId is string && data.tournamentId.size() >= 1 && data.tournamentId.size() <= 48 &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 32 &&
+             data.carId is string && data.carId.size() >= 1 && data.carId.size() <= 40 &&
+             data.visibility == 'PUBLIC' &&
+             data.score is int && data.score >= 0 && data.score <= 10000000 &&
+             data.bestTimeMs is int && data.bestTimeMs >= 0 && data.bestTimeMs <= 3600000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMultiplayerRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 40 &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 40 &&
+             isValidWeather(data.weather) &&
+             isValidTimeOfDay(data.timeOfDay) &&
+             data.laps is int && data.laps >= 1 && data.laps <= 5 &&
+             data.status in ['WAITING', 'RACING', 'FINISHED'] &&
+             data.visibility == 'PUBLIC' &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 6 &&
+             data.memberUids[0] is string &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 6 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMultiplayerRacer(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 32 &&
+             data.carId is string && data.carId.size() >= 1 && data.carId.size() <= 40 &&
+             data.paintHex is string && data.paintHex.size() >= 4 && data.paintHex.size() <= 12 &&
+             data.visibility == 'PUBLIC' &&
+             (data.trackProgress is number) && data.trackProgress >= 0 && data.trackProgress <= 10 &&
+             (data.lateralOffset is number) && data.lateralOffset >= -3.0 && data.lateralOffset <= 3.0 &&
+             data.lap is int && data.lap >= 1 && data.lap <= 6 &&
+             data.speedKmh is int && data.speedKmh >= 0 && data.speedKmh <= 600 &&
+             data.finished is bool &&
+             data.finishTimeMs is int && data.finishTimeMs >= 0 && data.finishTimeMs <= 3600000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Private Player Profiles (owner-only read & write)
+    match /players/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'credits', 'xp', 'seasonPoints', 'selectedCarId', 'ownedCarIds', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'credits', 'xp', 'seasonPoints', 'wins', 'racesCompleted', 'bestDriftScore', 'selectedCarId', 'ownedCarIds', 'equippedPaintHex', 'equippedAccentHex', 'controlMode', 'carUpgrades', 'careerStars', 'claimedRewards', 'createdAt', 'updatedAt']) &&
+                       isValidPlayerProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPlayerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'credits', 'xp', 'seasonPoints', 'wins', 'racesCompleted', 'bestDriftScore', 'selectedCarId', 'ownedCarIds', 'equippedPaintHex', 'equippedAccentHex', 'controlMode', 'carUpgrades', 'careerStars', 'claimedRewards', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 2. Public Seasonal Leaderboards (no PII; client queries filter visibility == 'PUBLIC')
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'driverName', 'carId', 'trackId', 'mode', 'seasonId', 'visibility', 'bestTimeMs', 'score', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'driverName', 'carId', 'trackId', 'mode', 'seasonId', 'visibility', 'bestTimeMs', 'score', 'createdAt', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().trackId == existing().trackId &&
+                       incoming().mode == existing().mode &&
+                       incoming().seasonId == existing().seasonId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'carId', 'bestTimeMs', 'score', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(entryId) && existing().userId == request.auth.uid;
+    }
+
+    // 3. Periodic Tournaments
+    match /tournaments/{tournamentId}/entries/{userId} {
+      allow get: if isSignedIn() && isValidId(tournamentId) && isValidId(userId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isOwner(userId) &&
+                       isValidId(tournamentId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().tournamentId == tournamentId &&
+                       incoming().keys().hasAll(['userId', 'tournamentId', 'driverName', 'carId', 'visibility', 'score', 'bestTimeMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'tournamentId', 'driverName', 'carId', 'visibility', 'score', 'bestTimeMs', 'createdAt', 'updatedAt']) &&
+                       isValidTournamentEntry(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(tournamentId) &&
+                       isValidId(userId) &&
+                       isValidTournamentEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().tournamentId == existing().tournamentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'carId', 'score', 'bestTimeMs', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(tournamentId) && isValidId(userId);
+    }
+
+    // 4. Online Multiplayer Rooms
+    match /multiplayer_rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && (existing().visibility == 'PUBLIC' || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'WAITING' &&
+                       incoming().keys().hasAll(['hostId', 'roomName', 'roomCode', 'trackId', 'weather', 'timeOfDay', 'laps', 'status', 'visibility', 'memberUids', 'maxPlayers', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'roomName', 'roomCode', 'trackId', 'weather', 'timeOfDay', 'laps', 'status', 'visibility', 'memberUids', 'maxPlayers', 'createdAt', 'updatedAt']) &&
+                       isValidMultiplayerRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidMultiplayerRoom(incoming()) &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status != 'FINISHED' &&
+                       (
+                         // Host can transition status or update room config before finish
+                         (existing().hostId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'memberUids', 'trackId', 'weather', 'timeOfDay', 'laps', 'updatedAt'])) ||
+                         // Joining player can add themselves to memberUids while WAITING
+                         (existing().status == 'WAITING' &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.size() <= existing().maxPlayers &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Leaving player can remove themselves
+                         (request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      // Per-racer real-time telemetry inside room
+      match /racers/{userId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(userId) && existing().visibility == 'PUBLIC';
+        allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+        allow create: if isOwner(userId) &&
+                         isValidId(roomId) &&
+                         isValidId(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'driverName', 'carId', 'paintHex', 'visibility', 'trackProgress', 'lateralOffset', 'lap', 'speedKmh', 'finished', 'finishTimeMs', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'driverName', 'carId', 'paintHex', 'visibility', 'trackProgress', 'lateralOffset', 'lap', 'speedKmh', 'finished', 'finishTimeMs', 'updatedAt']) &&
+                         isValidMultiplayerRacer(incoming()) &&
+                         exists(/databases/$(database)/documents/multiplayer_rooms/$(roomId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(roomId) &&
+                         isValidId(userId) &&
+                         isValidMultiplayerRacer(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'carId', 'paintHex', 'trackProgress', 'lateralOffset', 'lap', 'speedKmh', 'finished', 'finishTimeMs', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(roomId) && isValidId(userId);
+      }
+    }
+  }
+}

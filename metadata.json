@@ -1,0 +1,6 @@
+{
+  "name": "Apex Velocity",
+  "description": "High-performance 3D OpenGL ES racing game with volumetric clouds, atmospheric scattering, dynamic weather, eroded terrain, motion blur, career mode, car upgrades, tournaments, global leaderboard, and online multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

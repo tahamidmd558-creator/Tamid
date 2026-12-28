@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated player progression, garage ownership, upgrades, career stars, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Driver callsign displayed in races and leaderboards." },
+        "credits": { "type": "integer", "description": "In-game racing credits earned from races and rewards." },
+        "xp": { "type": "integer", "description": "Total driver experience points." },
+        "seasonPoints": { "type": "integer", "description": "Current seasonal ranking points." },
+        "wins": { "type": "integer", "description": "Total race victories." },
+        "racesCompleted": { "type": "integer", "description": "Total races finished." },
+        "bestDriftScore": { "type": "integer", "description": "Highest single drift score achieved." },
+        "selectedCarId": { "type": "string", "description": "Currently equipped vehicle identifier." },
+        "ownedCarIds": { "type": "array", "description": "List of owned car IDs (max 16)." },
+        "equippedPaintHex": { "type": "string", "description": "Hex color of primary car body paint." },
+        "equippedAccentHex": { "type": "string", "description": "Hex color of trim/underglow accent." },
+        "controlMode": { "type": "string", "enum": ["TOUCH", "TILT", "HYBRID"], "description": "Preferred steering control mode." },
+        "carUpgrades": { "type": "object", "description": "Map of carId -> encoded upgrade level string (e.g. '3,2,4,2,3')." },
+        "careerStars": { "type": "object", "description": "Map of eventId -> earned star count (0-3)." },
+        "claimedRewards": { "type": "array", "description": "List of claimed seasonal/event reward IDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest update." }
+      },
+      "required": ["userId", "displayName", "credits", "xp", "seasonPoints", "selectedCarId", "ownedCarIds", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public racing leaderboard entry scoped by season, track, and mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the racer who posted this record." },
+        "driverName": { "type": "string", "description": "Public driver callsign (no PII)." },
+        "carId": { "type": "string", "description": "Vehicle ID used for this record." },
+        "trackId": { "type": "string", "description": "Track identifier." },
+        "mode": { "type": "string", "enum": ["QUICK_RACE", "CAREER", "TIME_TRIAL", "DRIFT_RUSH", "ELIMINATION", "AI_DUEL", "TOURNAMENT", "LIMITED_EVENT", "MULTIPLAYER"] },
+        "seasonId": { "type": "string", "description": "Season tag such as S1_2026." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "bestTimeMs": { "type": "integer", "description": "Best lap or finish time in milliseconds." },
+        "score": { "type": "integer", "description": "Composite ranking score (speed/drift/placement)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of initial entry." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of best update." }
+      },
+      "required": ["userId", "driverName", "carId", "trackId", "mode", "seasonId", "visibility", "bestTimeMs", "score", "createdAt", "updatedAt"]
+    },
+    "TournamentEntry": {
+      "title": "TournamentEntry",
+      "description": "Player standing entry inside a periodic tournament.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "tournamentId": { "type": "string" },
+        "driverName": { "type": "string" },
+        "carId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "score": { "type": "integer" },
+        "bestTimeMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tournamentId", "driverName", "carId", "visibility", "score", "bestTimeMs", "createdAt", "updatedAt"]
+    },
+    "MultiplayerRoom": {
+      "title": "MultiplayerRoom",
+      "description": "Online multiplayer racing room with live lobby state.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "trackId": { "type": "string" },
+        "weather": { "type": "string", "enum": ["SUNNY", "FOG", "RAIN", "SNOW"] },
+        "timeOfDay": { "type": "string", "enum": ["DAWN", "NOON", "SUNSET", "DUSK", "NIGHT"] },
+        "laps": { "type": "integer" },
+        "status": { "type": "string", "enum": ["WAITING", "RACING", "FINISHED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "memberUids": { "type": "array" },
+        "maxPlayers": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "roomName", "roomCode", "trackId", "weather", "timeOfDay", "laps", "status", "visibility", "memberUids", "maxPlayers", "createdAt", "updatedAt"]
+    },
+    "MultiplayerRacer": {
+      "title": "MultiplayerRacer",
+      "description": "Live race telemetry for a single player inside a multiplayer room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "driverName": { "type": "string" },
+        "carId": { "type": "string" },
+        "paintHex": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "trackProgress": { "type": "number" },
+        "lateralOffset": { "type": "number" },
+        "lap": { "type": "integer" },
+        "speedKmh": { "type": "integer" },
+        "finished": { "type": "boolean" },
+        "finishTimeMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "driverName", "carId", "paintHex", "visibility", "trackProgress", "lateralOffset", "lap", "speedKmh", "finished", "finishTimeMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player progression, garage, upgrades, and settings."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public seasonal leaderboard entries."
+    },
+    "/tournaments/{tournamentId}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/TournamentEntry" },
+      "description": "Periodic tournament standings."
+    },
+    "/multiplayer_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MultiplayerRoom" },
+      "description": "Live online multiplayer race rooms."
+    },
+    "/multiplayer_rooms/{roomId}/racers/{userId}": {
+      "schema": { "$ref": "#/entities/MultiplayerRacer" },
+      "description": "Live telemetry state of each racer in a room."
+    }
+  }
+}
